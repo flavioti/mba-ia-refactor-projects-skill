@@ -1,18 +1,31 @@
 """Script para popular o banco com dados iniciais"""
+import os
+import secrets
 from datetime import timedelta
 
-from app import app
+from app import create_app
+from config.settings import Settings
 from database import db
 from models.category import Category
 from models.task import Task
 from models.user import User
 from utils.datetime_utils import utcnow
 
+# (nome, email, variável de ambiente com a senha, role). Sem a variável, a senha é gerada.
 USERS = [
-    ("João Silva", "joao@email.com", "1234", "admin"),
-    ("Maria Santos", "maria@email.com", "abcd", "user"),
-    ("Pedro Oliveira", "pedro@email.com", "pass", "manager"),
+    ("João Silva", "joao@email.com", "SEED_ADMIN_PASSWORD", "admin"),
+    ("Maria Santos", "maria@email.com", "SEED_USER_PASSWORD", "user"),
+    ("Pedro Oliveira", "pedro@email.com", "SEED_MANAGER_PASSWORD", "manager"),
 ]
+
+
+def _seed_password(env_name):
+    value = os.environ.get(env_name)
+    if value:
+        return value
+    generated = secrets.token_urlsafe(12)
+    print(f"{env_name} não definida: senha gerada para este seed -> {generated}")
+    return generated
 
 CATEGORIES = [
     ("Backend", "Tarefas de backend", "#3498db"),
@@ -23,15 +36,16 @@ CATEGORIES = [
 
 
 def seed_data():
+    app = create_app(Settings)
     with app.app_context():
         for model in (Task, User, Category):
             db.session.execute(db.delete(model))
         db.session.commit()
 
         users = []
-        for name, email, password, role in USERS:
+        for name, email, password_env, role in USERS:
             user = User(name=name, email=email, role=role)
-            user.set_password(password)
+            user.set_password(_seed_password(password_env))
             users.append(user)
         categories = [Category(name=n, description=d, color=c) for n, d, c in CATEGORIES]
         db.session.add_all(users + categories)

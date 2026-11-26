@@ -58,20 +58,21 @@ def user_report(user_id):
         raise NotFoundError("Usuário não encontrado")
 
     now = utcnow()
-    tasks = db.session.execute(db.select(Task).filter_by(user_id=user_id)).scalars().all()
-    total = len(tasks)
-    done = _count_status(tasks, STATUS_DONE)
+    own = (Task.user_id == user_id,)
+    by_status = Task.count_by_status(*own)
+    total = Task.count(*own)
+    done = by_status[STATUS_DONE]
 
     return {
         "user": {"id": user.id, "name": user.name, "email": user.email},
         "statistics": {
             "total_tasks": total,
             "done": done,
-            "pending": _count_status(tasks, STATUS_PENDING),
-            "in_progress": _count_status(tasks, STATUS_IN_PROGRESS),
-            "cancelled": _count_status(tasks, STATUS_CANCELLED),
-            "overdue": sum(1 for task in tasks if task.is_overdue(now)),
-            "high_priority": sum(1 for task in tasks if task.priority <= HIGH_PRIORITY_THRESHOLD),
+            "pending": by_status[STATUS_PENDING],
+            "in_progress": by_status[STATUS_IN_PROGRESS],
+            "cancelled": by_status[STATUS_CANCELLED],
+            "overdue": Task.count(*own, *Task.overdue_filter(now)),
+            "high_priority": Task.count(*own, Task.priority <= HIGH_PRIORITY_THRESHOLD),
             "completion_rate": percentage(done, total),
         },
     }
@@ -95,7 +96,3 @@ def _user_productivity():
         }
         for user_id, name, total, completed in db.session.execute(stmt).all()
     ]
-
-
-def _count_status(tasks, status):
-    return sum(1 for task in tasks if task.status == status)

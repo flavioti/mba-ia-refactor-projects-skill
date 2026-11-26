@@ -1,17 +1,19 @@
 from flask import Blueprint, jsonify, request
 
 from controllers import user_controller
-from middlewares.auth import require_admin
+from middlewares.auth import require_admin, require_owner_or_admin
 
 user_bp = Blueprint("users", __name__)
 
 
 @user_bp.route("/users", methods=["GET"])
+@require_admin
 def list_users():
     return jsonify(user_controller.list_users()), 200
 
 
 @user_bp.route("/users/<int:user_id>", methods=["GET"])
+@require_owner_or_admin("user_id")
 def get_user(user_id):
     return jsonify(user_controller.get_user(user_id)), 200
 
@@ -22,6 +24,7 @@ def create_user():
 
 
 @user_bp.route("/users/<int:user_id>", methods=["PUT"])
+@require_owner_or_admin("user_id")
 def update_user(user_id):
     return jsonify(user_controller.update_user(user_id, request.get_json(silent=True))), 200
 
@@ -34,6 +37,7 @@ def delete_user(user_id):
 
 
 @user_bp.route("/users/<int:user_id>/tasks", methods=["GET"])
+@require_owner_or_admin("user_id")
 def get_user_tasks(user_id):
     return jsonify(user_controller.get_user_tasks(user_id)), 200
 

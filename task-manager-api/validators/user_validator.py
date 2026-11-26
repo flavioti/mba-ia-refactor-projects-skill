@@ -10,6 +10,8 @@ def validate_user_create(data):
     name, email, password = data.get("name"), data.get("email"), data.get("password")
     if not name:
         raise ValidationError("Nome é obrigatório")
+    if not isinstance(name, str):
+        raise ValidationError("Nome deve ser texto")
     if not email:
         raise ValidationError("Email é obrigatório")
     if not password:

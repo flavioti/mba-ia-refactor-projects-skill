@@ -45,8 +45,11 @@ def update_user(user_id, payload):
         existing = User.find_by_email(data["email"])
         if existing and existing.id != user_id:
             raise ConflictError("Email já cadastrado")
-    if "role" in data and data["role"] != user.role and not is_admin_request():
-        raise ForbiddenError("Apenas administradores podem alterar o role")
+    if not is_admin_request():
+        if "role" in data and data["role"] != user.role:
+            raise ForbiddenError("Apenas administradores podem alterar o role")
+        if "active" in data and data["active"] != user.active:
+            raise ForbiddenError("Apenas administradores podem alterar o status ativo")
 
     password = data.pop("password", None)
     if password:

@@ -62,8 +62,10 @@ class Task(db.Model):
         return db.session.scalar(db.select(func.count(cls.id)).where(*conditions))
 
     @classmethod
-    def count_by_status(cls):
-        rows = db.session.execute(db.select(cls.status, func.count(cls.id)).group_by(cls.status)).all()
+    def count_by_status(cls, *conditions):
+        """Mapa {status: quantidade} para todos os VALID_STATUSES, filtrado por `conditions`."""
+        stmt = db.select(cls.status, func.count(cls.id)).where(*conditions).group_by(cls.status)
+        rows = db.session.execute(stmt).all()
         counts = dict(rows)
         return {status: counts.get(status, 0) for status in VALID_STATUSES}
 

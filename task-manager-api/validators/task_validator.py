@@ -29,7 +29,7 @@ def validate_task_payload(data, partial=False):
     if "title" in data:
         cleaned["title"] = _validate_title(data["title"])
     if "description" in data:
-        cleaned["description"] = data["description"]
+        cleaned["description"] = _validate_description(data["description"])
     if "status" in data:
         cleaned["status"] = _validate_status(data["status"])
     if "priority" in data:
@@ -52,6 +52,12 @@ def _validate_title(title):
     if len(title) > MAX_TITLE_LENGTH:
         raise ValidationError("Título muito longo")
     return title
+
+
+def _validate_description(description):
+    if description is not None and not isinstance(description, str):
+        raise ValidationError("Descrição deve ser texto")
+    return description
 
 
 def _validate_status(status):

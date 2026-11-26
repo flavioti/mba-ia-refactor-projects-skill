@@ -43,6 +43,18 @@ def is_admin_request():
     return user is not None and user.is_admin()
 
 
+def require_auth(view):
+    """Exige qualquer usuário autenticado (token válido e conta ativa)."""
+
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if get_current_user() is None:
+            raise UnauthorizedError("Autenticação necessária")
+        return view(*args, **kwargs)
+
+    return wrapper
+
+
 def require_admin(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
@@ -54,3 +66,21 @@ def require_admin(view):
         return view(*args, **kwargs)
 
     return wrapper
+
+
+def require_owner_or_admin(param="user_id"):
+    """Permite a rota só para o dono do registro (id na URL, parâmetro `param`) ou um admin."""
+
+    def decorator(view):
+        @wraps(view)
+        def wrapper(*args, **kwargs):
+            user = get_current_user()
+            if user is None:
+                raise UnauthorizedError("Autenticação necessária")
+            if user.id != kwargs.get(param) and not user.is_admin():
+                raise ForbiddenError("Acesso restrito ao próprio usuário ou a administradores")
+            return view(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
