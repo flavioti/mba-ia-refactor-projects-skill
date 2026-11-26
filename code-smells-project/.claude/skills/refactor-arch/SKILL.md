@@ -106,7 +106,9 @@ Só execute após confirmação explícita.
 ### 3.1 Baseline (antes de alterar qualquer coisa)
 1. Instale as dependências se necessário (ver `references/project-analysis.md`, seção de execução).
 2. Suba a aplicação original em background, chame **cada endpoint do inventário** com uma requisição válida e registre status e formato da resposta. Esse é o baseline de comparação.
-3. Encerre o processo.
+3. Para **cada finding CRITICAL**, escreva um check de impacto (ver 3.4.2) e rode-o contra a aplicação original. Registre quais impactos acontecem hoje. Esse baseline prova que o problema existia; sem ele, não dá para provar que foi corrigido.
+4. Encerre o processo.
+5. Os scripts de check ficam **fora do projeto** (no diretório temporário da sessão). Nada é criado no repositório do usuário nas Fases 1 e 2, e os checks da Fase 3 não entram no código entregue, salvo se o usuário pedir.
 
 ### 3.2 Planejamento
 1. Leia `references/mvc-guidelines.md`.
@@ -126,8 +128,13 @@ Só execute após confirmação explícita.
 1. Suba a aplicação refatorada pelo novo entry point. Ela deve iniciar **sem erros nem warnings de deprecação**.
 2. Chame **todos os endpoints do inventário** e compare com o baseline (status e formato). Divergências só são aceitas se forem correções de segurança listadas.
 3. Rode novamente a varredura do catálogo sobre o código novo para confirmar que os findings foram eliminados.
-4. Se algo falhar: corrija e valide de novo. Não declare sucesso com falhas pendentes — reporte-as.
-5. Encerre os processos iniciados.
+4. **Verificação de impacto dos CRITICAL.** Não basta o padrão estar no código: confira que o dano descrito no finding **deixou de acontecer**.
+   1. Para cada finding CRITICAL, escreva um check que reproduz o ataque ou a falha descrita no relatório. Exemplos: requisição anônima que altera, desativa ou exclui conta de outro usuário; login com senha trocada por requisição sem autorização; token forjado aceito; segredo ou hash fraco ainda presente; rota administrativa acessível sem papel.
+   2. Rode os checks **contra o código novo**. Cada CRITICAL deve estar bloqueado (`401`/`403`, ou o recurso fraco inexistente no código). Um check que ainda reproduz o dano = finding **não resolvido**.
+   3. Inclua **checks de regressão** dos fluxos legítimos (dono altera a própria conta, admin administra, login funciona). Bloquear o ataque quebrando o uso normal também é falha.
+   4. Os checks precisam ser executados de verdade (test client ou requisições reais), contra um banco temporário, e a saída precisa ser apresentada no resumo.
+5. Se algo falhar: corrija e valide de novo. Não declare sucesso com falhas pendentes — reporte-as.
+6. Encerre os processos iniciados.
 
 ### 3.5 Resumo final
 Imprima:
@@ -149,5 +156,6 @@ PHASE 3: REFACTORING COMPLETE
   ✓|✗ Application boots without errors
   ✓|✗ All endpoints respond correctly (<N>/<N>)
   ✓|✗ Zero anti-patterns remaining (<pendências, se houver>)
+  ✓|✗ Impacto de cada CRITICAL eliminado (<N>/<N> checks de ataque bloqueados; <M>/<M> regressões OK)
 ================================
 ```

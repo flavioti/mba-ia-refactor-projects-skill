@@ -136,6 +136,8 @@ Catálogo usado na **Fase 2 (Auditoria)**. Cada anti-pattern traz: severidade pa
 - Endpoint que apaga dados em massa (`DELETE FROM tabela` sem `WHERE`).
 - Login que retorna token falso/previsível (`'fake-jwt-token-' + id`) ou nenhum token, e rotas que nunca verificam identidade.
 - Cadastro que aceita `role`/`tipo`/`is_admin` do próprio payload (escalada de privilégio).
+- Rota `PUT`/`PATCH`/`DELETE` com identificador na URL (`/<recurso>/<id>`) que altera ou remove a conta sem comparar o solicitante com o dono do registro nem checar papel admin — mesmo que o projeto tenha auth em outras rotas.
+- Campos administrativos (`role`, `active`, `is_admin`, `permissions`) aceitos no payload de atualização de qualquer solicitante, inclusive o próprio dono.
 
 **Grep sugerido:** `admin|reset|/query|fake|token` · `role|tipo|is_admin` em handlers de criação de usuário.
 

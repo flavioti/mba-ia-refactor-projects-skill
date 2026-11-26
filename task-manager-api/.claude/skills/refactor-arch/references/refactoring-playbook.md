@@ -220,6 +220,78 @@ module.exports = function requireAdmin(config) {
 
 3. Cadastro público: **ignore** `role` do payload (sempre o papel padrão); alteração de papel só por admin autenticado.
 4. Token falso (`fake-jwt-token-<id>`) → token assinado (`itsdangerous`, JWT). Mantenha o campo `token` na resposta para preservar o contrato.
+5. **Alteração de conta: dono ou admin.** Toda rota que altera ou remove uma conta/usuário pelo identificador (`PUT`/`PATCH`/`DELETE` em `/<recurso>/<id>`) exige:
+   - **Identidade autenticada.** Sem token válido → `401`.
+   - **Dono do registro ou admin.** Se o solicitante não é o dono (`current.id != <id da URL>`) e não é admin → `403`. Isso vale para qualquer método que altere dados da conta, inclusive troca de senha e e-mail.
+   - **Campos administrativos só para admin.** `role`, `active` e equivalentes (`is_admin`, `permissions`) só podem ser alterados por admin, mesmo quando o próprio dono faz a requisição. Dono comum que tenta alterar esses campos → `403`.
+   - **Nada de checagem só no cliente.** A regra fica no servidor, no middleware ou no controller, nunca dependendo do que a interface mostra.
+
+```python
+# src/middlewares/auth.py — complemento ao require_auth
+from functools import wraps
+from flask import request
+
+def require_owner_or_admin(param="account_id"):
+    """Permite a rota só para o dono do registro (id na URL, nome `param`) ou um admin."""
+    def decorator(view):
+        @wraps(view)
+        def wrapper(*args, **kwargs):
+            current = get_current_user()  # lê o Bearer, valida a assinatura e carrega o usuário
+            if current is None:
+                raise UnauthorizedError("Autenticação necessária")
+            if current.id != kwargs.get(param) and not current.is_admin():
+                raise ForbiddenError("Acesso restrito ao próprio usuário ou a administradores")
+            return view(*args, **kwargs)
+        return wrapper
+    return decorator
+
+# src/controllers/account_controller.py — campos administrativos
+ADMIN_ONLY_FIELDS = ("role", "active")
+
+def update_account(account, payload, current):
+    if not current.is_admin():
+        for field in ADMIN_ONLY_FIELDS:
+            # enviar o valor atual é aceito (não quebra clientes); tentar mudar, não
+            if field in payload and payload[field] != getattr(account, field):
+                raise ForbiddenError("Apenas administradores podem alterar esses campos")
+    # ... aplica o restante das alterações (validadas pelo validador único)
+
+# routes/account_routes.py
+@account_bp.route("/accounts/<int:account_id>", methods=["PUT"])
+@require_owner_or_admin("account_id")
+def update_account_route(account_id):
+    ...
+```
+
+```js
+// Node/Express — src/middlewares/ownerOrAdmin.js (req.user é preenchido pelo middleware de autenticação)
+module.exports = function requireOwnerOrAdmin(paramName = 'accountId') {
+  return (req, res, next) => {
+    if (!req.user) return res.status(401).json({ error: 'Autenticação necessária' });
+    const isOwner = String(req.user.id) === String(req.params[paramName]);
+    if (!isOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Acesso restrito ao próprio usuário ou a administradores' });
+    }
+    next();
+  };
+};
+
+// Campos administrativos (mesma regra do controller Python: só bloqueia mudança de valor)
+const ADMIN_ONLY_FIELDS = ['role', 'active'];
+const changesAdminField = (field) =>
+  field in req.body && req.body[field] !== account[field];
+if (req.user.role !== 'admin' && ADMIN_ONLY_FIELDS.some(changesAdminField)) {
+  return res.status(403).json({ error: 'Apenas administradores podem alterar esses campos' });
+}
+```
+
+**Verificação de impacto (obrigatória na Fase 3):** com a conta A (dono), a conta B (outro usuário) e um admin, confirme:
+
+- sem token → `401` em PUT/PATCH/DELETE da conta de A;
+- token de B tentando alterar A → `403`;
+- token de A alterando o próprio nome → `200` (fluxo legítimo preservado);
+- token de A tentando mudar `role` ou `active` → `403` (enviar o valor atual continua `200`);
+- token de admin alterando A → `200`.
 
 ---
 
